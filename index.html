@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interaktive Demo der Web Crypto API: Zufall, Hashing, Verschlüsselung, Signaturen und Schlüsselaustausch direkt im Browser.">
+  <title>Web Crypto API – Interaktive Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">WC</span>
+        <span class="brand-text">Web Crypto API<small>Interaktive Demo</small></span>
+      </a>
+      <nav class="nav" aria-label="Kapitel">
+        <a href="#basics">Grundlagen</a>
+        <a href="#random">Zufall</a>
+        <a href="#hash">Hashing</a>
+        <a href="#aes">Verschlüsselung</a>
+        <a href="#sign">Signaturen</a>
+        <a href="#ecdh">Schlüsseltausch</a>
+        <a href="#quiz">Quiz</a>
+      </nav>
+      <div class="progress-box" title="Gelöste Aufgaben">
+        <span class="progress-text">Aufgaben</span>
+        <span class="segments" id="segments"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <b id="doneCount">0/6</b>
+      </div>
+    </div>
+  </header>
+
+  <section class="intro" id="top">
+    <div class="container">
+      <p class="eyebrow">Webanwendungen · HTWK Leipzig</p>
+      <h1>Kryptografie im Browser mit der Web Crypto API</h1>
+      <p class="lead">Die Web Crypto API stellt standardisierte kryptografische Verfahren direkt im Browser bereit – ohne externe Bibliotheken und ohne Server. Diese Seite erklärt die wichtigsten Funktionen und lässt sie dich an kleinen Beispielen selbst ausprobieren. Unter jeder Demo zeigt ein Protokoll Schritt für Schritt, was dabei im Hintergrund passiert.</p>
+      <p id="support" class="status"></p>
+
+      <div class="toc">
+        <a href="#basics"><span>00</span><b>Grundlagen</b><small>Aufbau, Promises, CryptoKey</small></a>
+        <a href="#random"><span>01</span><b>Sicherer Zufall</b><small>getRandomValues, randomUUID</small></a>
+        <a href="#hash"><span>02</span><b>Hashing</b><small>digest, Lawineneffekt</small></a>
+        <a href="#aes"><span>03</span><b>Verschlüsselung</b><small>AES-GCM, PBKDF2</small></a>
+        <a href="#sign"><span>04</span><b>Signaturen</b><small>ECDSA sign / verify</small></a>
+        <a href="#ecdh"><span>05</span><b>Schlüsselaustausch</b><small>ECDH deriveKey</small></a>
+        <a href="#quiz"><span>06</span><b>Quiz</b><small>Wissen prüfen</small></a>
+        <a href="#summary"><span>07</span><b>Überblick</b><small>Alle Methoden auf einen Blick</small></a>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- 00 Grundlagen -->
+    <section id="basics" class="chapter alt">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 00</p>
+          <h2>Wie ist die API aufgebaut?</h2>
+          <p class="lead">Die Web Cryptography API ist seit 2017 eine Empfehlung des W3C und wird von allen modernen Browsern unterstützt. Die Algorithmen sind direkt im Browser implementiert – in nativem, geprüftem Code. Das ist schneller und sicherer als jede selbst geschriebene JavaScript-Lösung.</p>
+        </div>
+
+        <div class="api-tree">
+          <div class="api-root"><code>window.crypto</code><span>Einstiegspunkt (Crypto-Objekt)</span></div>
+          <div class="api-children">
+            <div class="api-node"><code>getRandomValues(array)</code><span>Füllt ein Array mit kryptografisch sicheren Zufallszahlen. Synchron.</span></div>
+            <div class="api-node"><code>randomUUID()</code><span>Erzeugt eine zufällige UUID der Version 4. Synchron.</span></div>
+            <div class="api-node wide"><code>subtle</code><span>Das SubtleCrypto-Objekt enthält alle eigentlichen Krypto-Operationen. Alle Methoden sind asynchron und liefern ein Promise.</span>
+              <div class="chips">
+                <a href="#hash">digest</a><a href="#aes">encrypt</a><a href="#aes">decrypt</a><a href="#sign">sign</a><a href="#sign">verify</a><a href="#sign">generateKey</a><a href="#ecdh">deriveKey</a><a href="#basics">exportKey</a><a href="#aes">importKey</a><span>deriveBits</span><span>wrapKey</span><span>unwrapKey</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="concepts">
+          <div><h3>Sicherer Kontext</h3><p><code>crypto.subtle</code> existiert nur auf Seiten, die über HTTPS oder <code>localhost</code> geladen werden. Sonst ist es <code>undefined</code>. So kann niemand im Netzwerk den Krypto-Code unbemerkt austauschen.</p></div>
+          <div><h3>Promises</h3><p>Verschlüsseln oder Schlüssel ableiten kann rechenintensiv sein. Deshalb arbeiten alle SubtleCrypto-Methoden asynchron und blockieren die Oberfläche nicht. Typisch ist die Verwendung mit <code>await</code>.</p></div>
+          <div><h3>Binärdaten</h3><p>Die API arbeitet nicht mit Strings, sondern mit Bytes (<code>ArrayBuffer</code>, <code>Uint8Array</code>). Text wird mit <code>TextEncoder</code> in UTF-8-Bytes umgewandelt, Ergebnisse werden zur Anzeige als Hex oder Base64 kodiert.</p></div>
+          <div><h3>CryptoKey</h3><p>Schlüssel sind Objekte mit den Eigenschaften <code>type</code> (secret, public, private), <code>algorithm</code>, <code>usages</code> (erlaubte Operationen) und <code>extractable</code> (darf der Schlüssel exportiert werden?).</p></div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <h3>CryptoKey untersuchen</h3>
+            <p class="hint">Erzeugt einen AES-Schlüssel mit <code>extractable: false</code> und versucht anschließend, ihn zu exportieren.</p>
+            <button id="keyInspect" class="btn">Schlüssel erzeugen und untersuchen</button>
+            <div class="output mono small" id="keyOut">–</div>
+          </div>
+          <div class="log" id="basicsLog"><h4>Was passiert im Hintergrund?</h4><p>Starte die Demo links, um hier die einzelnen Schritte zu sehen.</p></div>
+        </div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const key = await crypto.subtle.generateKey(
+  { name: 'AES-GCM', length: 256 },  // Algorithmus
+  false,                             // extractable
+  ['encrypt', 'decrypt']             // usages
+);
+await crypto.subtle.exportKey('raw', key); // wirft InvalidAccessError</pre></details>
+      </div>
+    </section>
+
+    <!-- 01 Zufall -->
+    <section id="random" class="chapter">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 01</p>
+          <h2>Sicherer Zufall</h2>
+          <p class="lead">Fast jedes kryptografische Verfahren beginnt mit Zufall: Schlüssel, Salts, IVs und Tokens müssen unvorhersagbar sein. Ist der Zufall schwach, ist alles andere wertlos – egal wie stark der Algorithmus ist.</p>
+          <div class="task" data-m="random"><span class="box"></span><span>Aufgabe: Erzeuge ein Passwort mit mindestens 80 Bit Entropie.</span></div>
+        </div>
+
+        <div class="concepts">
+          <div><h3>Pseudozufall: Math.random()</h3><p>Chrome und Firefox verwenden dafür den Algorithmus xorshift128+. Er ist schnell und statistisch gut verteilt. Aus wenigen beobachteten Werten lässt sich aber der interne Zustand berechnen – und damit jede folgende Zahl vorhersagen.</p></div>
+          <div><h3>Echter Zufall: getRandomValues()</h3><p>Diese Methode nutzt den Zufallsgenerator des Betriebssystems. Er wird aus schwer vorhersagbaren Ereignissen wie Hardware-Rauschen gespeist. Selbst wer alle bisherigen Ausgaben kennt, kann die nächste nicht erraten. Pro Aufruf sind höchstens 65.536 Byte möglich.</p></div>
+          <div><h3>Entropie</h3><p>Die Entropie misst, wie schwer ein Wert zu erraten ist. Sie wird in Bit angegeben: Jedes zusätzliche Bit verdoppelt die Zahl der Versuche, die ein Angreifer im Schnitt braucht. Ab etwa 80 Bit gilt ein Passwort als praktisch nicht mehr per Brute Force knackbar.</p></div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <h3>Würfelvergleich</h3>
+            <p class="hint">Je 6000 Würfe mit beiden Generatoren. Beide Verteilungen sehen gleich aus: Statistisch gleichverteilt heißt nicht unvorhersagbar. Genau deshalb ist schwacher Zufall so gefährlich – man sieht ihm den Mangel nicht an.</p>
+            <button id="rollBtn" class="btn">6000-mal würfeln</button>
+            <div class="bars" id="bars"></div>
+          </div>
+          <div class="panel">
+            <h3>Passwort-Generator</h3>
+            <label for="pwLen">Länge: <b id="pwLenVal">16</b> Zeichen</label>
+            <input type="range" id="pwLen" min="4" max="64" value="16">
+            <div class="checks">
+              <label><input type="checkbox" id="pwUp" checked> Großbuchstaben</label>
+              <label><input type="checkbox" id="pwNum" checked> Ziffern</label>
+              <label><input type="checkbox" id="pwSym"> Sonderzeichen</label>
+            </div>
+            <button id="pwBtn" class="btn">Passwort erzeugen</button>
+            <div class="output mono" id="pwOut">–</div>
+            <div class="meter"><div id="pwMeter"></div></div>
+            <p class="hint" id="pwInfo"></p>
+            <hr>
+            <h3>Zufällige UUID</h3>
+            <p class="hint">UUIDs dienen als eindeutige IDs, z. B. für Datensätze oder Sitzungen.</p>
+            <button class="btn secondary" id="uuidBtn">crypto.randomUUID()</button>
+            <div class="output mono" id="uuidOut">–</div>
+          </div>
+        </div>
+        <div class="log" id="randomLog"><h4>Was passiert im Hintergrund?</h4><p>Führe eine der Aktionen oben aus.</p></div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const bytes = crypto.getRandomValues(new Uint8Array(32)); // 32 zufällige Bytes
+const id    = crypto.randomUUID();                          // z. B. "3b241101-e2bb-4255-8caf-4136c566a962"</pre></details>
+      </div>
+    </section>
+
+    <!-- 02 Hashing -->
+    <section id="hash" class="chapter alt">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 02</p>
+          <h2>Hashing und Lawineneffekt</h2>
+          <p class="lead">Eine Hashfunktion erzeugt aus beliebig vielen Daten einen Fingerabdruck fester Länge. <code>crypto.subtle.digest()</code> unterstützt die Verfahren SHA-1, SHA-256, SHA-384 und SHA-512.</p>
+          <div class="task" data-m="hash"><span class="box"></span><span>Aufgabe: Finde per Mining einen Hash, der mit mindestens „00“ beginnt.</span></div>
+        </div>
+
+        <div class="concepts">
+          <div><h3>Deterministisch</h3><p>Dieselbe Eingabe ergibt immer denselben Hash. Deshalb kann jeder nachprüfen, ob Daten unverändert sind.</p></div>
+          <div><h3>Feste Länge</h3><p>Ob ein Wort oder ein ganzer Film: SHA-256 liefert immer genau 256 Bit, also 64 Hex-Zeichen.</p></div>
+          <div><h3>Einwegfunktion</h3><p>Aus dem Hash lässt sich die Eingabe nicht zurückrechnen. Man kann nur raten und vergleichen.</p></div>
+          <div><h3>Lawineneffekt</h3><p>Ändert sich ein einziges Bit der Eingabe, kippt im Schnitt die Hälfte aller Bits im Hash. Ähnliche Eingaben ergeben völlig verschiedene Hashes.</p></div>
+        </div>
+        <p class="usage"><b>Einsatz in der Praxis:</b> Prüfsummen für Downloads, Subresource Integrity (<code>&lt;script integrity="sha384-…"&gt;</code>), Git-Commits, Blockchains und als Baustein von Signaturen. SHA-1 gilt seit 2017 als gebrochen und ist hier nur zum Vergleich enthalten.</p>
+
+        <div class="grid2">
+          <div class="panel">
+            <label for="hashAlg">Algorithmus</label>
+            <select id="hashAlg"><option>SHA-1</option><option selected>SHA-256</option><option>SHA-384</option><option>SHA-512</option></select>
+            <label for="hashA">Eingabe A</label>
+            <input id="hashA" value="Hallo HTWK">
+            <label for="hashB">Eingabe B – ändere hier ein einzelnes Zeichen</label>
+            <input id="hashB" value="Hallo HTWk">
+          </div>
+          <div class="panel">
+            <div class="output mono small" id="hashOutA"></div>
+            <div class="output mono small" id="hashOutB"></div>
+            <div class="bitgrid" id="bitgrid"></div>
+            <p class="figure"><span class="legend"><i></i>gleiches Bit</span><span class="legend diff"><i></i>unterschiedliches Bit</span></p>
+            <p class="figure"><b id="bitDiff">0</b> Bits unterschiedlich · <b id="bitPct">0</b> %</p>
+          </div>
+        </div>
+        <div class="panel game">
+          <h3>Mini-Mining (Proof of Work)</h3>
+          <p class="hint">Weil sich ein Hash nicht umkehren lässt, gibt es nur einen Weg, einen Hash mit bestimmten Eigenschaften zu finden: ausprobieren. Gesucht ist eine Zahl (Nonce), sodass SHA-256(Eingabe A + Nonce) mit <b id="diffLbl">00</b> beginnt. Nach diesem Prinzip funktioniert das Mining bei Bitcoin.</p>
+          <label for="difficulty">Schwierigkeit (Anzahl führender Nullen)</label>
+          <input type="range" id="difficulty" min="1" max="5" value="2">
+          <button id="mineBtn" class="btn">Mining starten</button>
+          <div class="output mono small" id="mineOut">–</div>
+        </div>
+        <div class="log" id="hashLog"><h4>Was passiert im Hintergrund?</h4><p>Ändere eine Eingabe oder starte das Mining.</p></div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const data = new TextEncoder().encode(text);              // String → UTF-8-Bytes
+const buf  = await crypto.subtle.digest('SHA-256', data); // ArrayBuffer (32 Byte)
+const hex  = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');</pre></details>
+      </div>
+    </section>
+
+    <!-- 03 AES -->
+    <section id="aes" class="chapter">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 03</p>
+          <h2>Symmetrische Verschlüsselung mit AES-GCM</h2>
+          <p class="lead">Symmetrisch heißt: Derselbe Schlüssel wird zum Ver- und zum Entschlüsseln verwendet. AES ist der weltweit meistgenutzte Algorithmus dafür – er sichert z. B. HTTPS-Verbindungen, WLAN und Festplatten.</p>
+          <div class="task" data-m="aes"><span class="box"></span><span>Aufgabe: Öffne den Tresor mit der richtigen PIN.</span></div>
+        </div>
+
+        <div class="concepts">
+          <div><h3>Vom Passwort zum Schlüssel</h3><p>Ein Passwort ist kein Schlüssel – AES braucht exakt 256 zufällig wirkende Bits. PBKDF2 berechnet sie aus Passwort und Salt mit 100.000 Runden HMAC-SHA-256. Das macht jeden Rateversuch eines Angreifers teuer.</p></div>
+          <div><h3>Salt</h3><p>Ein Salt sind 16 zufällige Bytes, die zum Passwort hinzukommen. So ergibt dasselbe Passwort jedes Mal einen anderen Schlüssel, und vorberechnete Tabellen (Rainbow Tables) nützen nichts. Das Salt ist nicht geheim.</p></div>
+          <div><h3>IV (Initialisierungsvektor)</h3><p>12 zufällige Bytes, die dafür sorgen, dass derselbe Text nie zweimal gleich verschlüsselt aussieht. Ein IV darf mit demselben Schlüssel niemals wiederverwendet werden. Er ist ebenfalls nicht geheim.</p></div>
+          <div><h3>GCM: Schutz vor Manipulation</h3><p>Der Galois/Counter Mode hängt einen 16-Byte-Prüfwert (Authentication Tag) an. Wird auch nur ein Bit verändert, verweigert <code>decrypt()</code> die Entschlüsselung komplett.</p></div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <label for="aesPw">Passwort</label>
+            <input id="aesPw" value="geheim123">
+            <label for="aesPlain">Klartext</label>
+            <textarea id="aesPlain" rows="3">Treffpunkt: Mensa, 12 Uhr</textarea>
+            <button id="encBtn" class="btn">Verschlüsseln</button>
+          </div>
+          <div class="panel">
+            <label for="aesCipher">Geheimtext (Base64: Salt | IV | Ciphertext + Tag)</label>
+            <textarea id="aesCipher" rows="4" class="mono"></textarea>
+            <button id="decBtn" class="btn">Entschlüsseln</button>
+            <button class="btn secondary" id="tamperBtn">Ein Bit manipulieren</button>
+            <div class="output" id="aesOut">–</div>
+            <p class="hint small">Probiere auch: Passwort links ändern und dann entschlüsseln.</p>
+          </div>
+        </div>
+        <div class="log" id="aesLog"><h4>Was passiert im Hintergrund?</h4><p>Verschlüssle einen Text, um die einzelnen Schritte zu sehen.</p></div>
+
+        <div class="panel game">
+          <h3>Der Tresor</h3>
+          <p class="hint">Diese Nachricht wurde mit einer zufälligen dreistelligen PIN verschlüsselt. Die Verschlüsselung selbst ist dieselbe wie oben – nur das Passwort ist schwach. Rate die PIN oder starte einen Brute-Force-Angriff.</p>
+          <div class="output mono small" id="vaultCipher">wird erzeugt …</div>
+          <div class="row">
+            <input id="vaultGuess" maxlength="3" inputmode="numeric" placeholder="000" class="pin" aria-label="PIN">
+            <button id="vaultTry" class="btn">Öffnen</button>
+            <button class="btn secondary" id="vaultBrute">Brute Force starten</button>
+          </div>
+          <div class="output" id="vaultOut">–</div>
+        </div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+const key  = await crypto.subtle.deriveKey(
+  { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+  base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+const iv = crypto.getRandomValues(new Uint8Array(12));
+const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
+const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct); // wirft bei Manipulation</pre></details>
+      </div>
+    </section>
+
+    <!-- 04 Signaturen -->
+    <section id="sign" class="chapter alt">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 04</p>
+          <h2>Digitale Signaturen mit ECDSA</h2>
+          <p class="lead">Eine digitale Signatur beweist, wer eine Nachricht verfasst hat und dass sie seitdem nicht verändert wurde. Dafür gibt es zwei Schlüssel: einen privaten, den nur der Absender kennt, und einen öffentlichen, den jeder haben darf.</p>
+          <div class="task" data-m="sign"><span class="box"></span><span>Aufgabe: Finde die echte Nachricht von Alice.</span></div>
+        </div>
+
+        <div class="concepts">
+          <div><h3>Schlüsselpaar</h3><p>Der private Schlüssel ist eine geheime Zufallszahl. Der öffentliche Schlüssel ist ein daraus berechneter Punkt auf der elliptischen Kurve P-256. Die Rückrichtung – vom öffentlichen zum privaten Schlüssel – ist praktisch unmöglich.</p></div>
+          <div><h3>Signieren</h3><p>Die Nachricht wird mit SHA-256 gehasht. Aus dem Hash, dem privaten Schlüssel und einer frischen Zufallszahl entsteht die Signatur: zwei Zahlen r und s mit je 32 Byte.</p></div>
+          <div><h3>Prüfen</h3><p>Mit dem öffentlichen Schlüssel, der Nachricht und der Signatur liefert <code>verify()</code> nur <code>true</code> oder <code>false</code>. Den privaten Schlüssel braucht der Prüfer nicht.</p></div>
+          <div><h3>Was Signaturen garantieren</h3><p>Echtheit (wer hat signiert), Unversehrtheit (nichts verändert) und Nichtabstreitbarkeit. Aber: Die Nachricht selbst bleibt lesbar. Signaturen verschlüsseln nicht.</p></div>
+        </div>
+        <p class="usage"><b>Einsatz in der Praxis:</b> HTTPS-Zertifikate, Software-Updates, Passkeys (WebAuthn) und JSON Web Tokens (Verfahren ES256).</p>
+
+        <div class="grid2">
+          <div class="panel">
+            <button id="genSignKey" class="btn">1. Schlüsselpaar erzeugen</button>
+            <div class="output mono small" id="pubKeyOut">Noch kein Schlüssel vorhanden</div>
+            <label for="signMsg">Nachricht</label>
+            <textarea id="signMsg" rows="2">Ich überweise Bob 10 €.</textarea>
+            <button id="signBtn" class="btn">2. Signieren</button>
+            <div class="output mono small" id="sigOut">–</div>
+          </div>
+          <div class="panel">
+            <label for="verifyMsg">Beim Empfänger angekommene Nachricht – ändere sie testweise</label>
+            <textarea id="verifyMsg" rows="2"></textarea>
+            <button id="verifyBtn" class="btn">3. Signatur prüfen</button>
+            <div class="output big" id="verifyOut">–</div>
+          </div>
+        </div>
+        <div class="log" id="signLog"><h4>Was passiert im Hintergrund?</h4><p>Erzeuge ein Schlüsselpaar, um zu beginnen.</p></div>
+
+        <div class="panel game">
+          <h3>Welche Nachricht ist echt?</h3>
+          <p class="hint">Drei Nachrichten mit Signatur, aber nur eine stammt tatsächlich von Alice. Mallory hat versucht zu fälschen. Prüfe jede Nachricht mit Alice' öffentlichem Schlüssel.</p>
+          <div id="forgeryList" class="forgery"></div>
+          <button class="btn secondary" id="forgeryNew">Neue Runde</button>
+        </div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const kp  = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, data);
+const ok  = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kp.publicKey, sig, data);</pre></details>
+      </div>
+    </section>
+
+    <!-- 05 ECDH -->
+    <section id="ecdh" class="chapter">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 05</p>
+          <h2>Schlüsselaustausch mit ECDH</h2>
+          <p class="lead">Für AES brauchen Alice und Bob denselben geheimen Schlüssel. Aber wie sollen sie ihn sich schicken, wenn Eve jede Nachricht mitlesen kann? Das Diffie-Hellman-Verfahren löst genau dieses Problem: Beide berechnen denselben Schlüssel, ohne ihn jemals zu übertragen.</p>
+          <div class="task" data-m="ecdh"><span class="box"></span><span>Aufgabe: Sende Bob eine verschlüsselte Nachricht.</span></div>
+        </div>
+
+        <h3 class="sub">Die Idee – erklärt mit Farben</h3>
+        <p class="hint">Farben lassen sich leicht mischen, aber nicht wieder entmischen. Genau diese Einbahnstraße nutzt ECDH – nur mit Mathematik statt Farbe.</p>
+        <div class="mix">
+          <div class="mix-head"><span>Alice</span><span>Öffentlicher Kanal – Eve sieht alles</span><span>Bob</span></div>
+          <div class="mix-row">
+            <div></div>
+            <div><span class="paint"><i style="--c:#f2c200"></i></span><small>1. Beide einigen sich offen auf eine Startfarbe.</small></div>
+            <div></div>
+          </div>
+          <div class="mix-row">
+            <div><span class="paint"><i style="--c:#d0021b"></i></span><small>2. Geheime Farbe (privater Schlüssel)</small></div>
+            <div></div>
+            <div><span class="paint"><i style="--c:#0a5fb4"></i></span><small>2. Geheime Farbe (privater Schlüssel)</small></div>
+          </div>
+          <div class="mix-row">
+            <div><span class="paint"><i style="--c:#f2c200"></i>+<i style="--c:#d0021b"></i>=<i style="--c:#ef7d00"></i></span><small>3. Mischung = öffentlicher Schlüssel</small></div>
+            <div><span class="paint"><i style="--c:#ef7d00"></i><b>⇄</b><i style="--c:#4c9a2a"></i></span><small>4. Die Mischungen werden offen ausgetauscht.</small></div>
+            <div><span class="paint"><i style="--c:#f2c200"></i>+<i style="--c:#0a5fb4"></i>=<i style="--c:#4c9a2a"></i></span><small>3. Mischung = öffentlicher Schlüssel</small></div>
+          </div>
+          <div class="mix-row">
+            <div><span class="paint"><i style="--c:#4c9a2a"></i>+<i style="--c:#d0021b"></i>=<i style="--c:#5b3a1e"></i></span><small>5. Bobs Mischung + eigene geheime Farbe</small></div>
+            <div><span class="paint eve-sees"><i style="--c:#f2c200"></i><i style="--c:#ef7d00"></i><i style="--c:#4c9a2a"></i></span><small>Eve kennt drei Farben, kann sie aber nicht entmischen. Ihr fehlt Rot oder Blau.</small></div>
+            <div><span class="paint"><i style="--c:#ef7d00"></i>+<i style="--c:#0a5fb4"></i>=<i style="--c:#5b3a1e"></i></span><small>5. Alice' Mischung + eigene geheime Farbe</small></div>
+          </div>
+          <div class="mix-result">Beide erhalten dieselbe Farbe aus Gelb, Rot und Blau – das gemeinsame Geheimnis. Es wurde nie übertragen.</div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="analogy">
+            <thead><tr><th>Im Farbbeispiel</th><th>In ECDH (Kurve P-256)</th></tr></thead>
+            <tbody>
+              <tr><td>Startfarbe</td><td>Fester Basispunkt <i>G</i> auf der elliptischen Kurve – öffentlich bekannt</td></tr>
+              <tr><td>Geheime Farbe</td><td>Privater Schlüssel: eine zufällige Zahl <i>a</i> bzw. <i>b</i></td></tr>
+              <tr><td>Mischen</td><td>Den Punkt <i>G</i> <i>a</i>-mal mit sich selbst „addieren“: <i>A = a·G</i> (öffentlicher Schlüssel)</td></tr>
+              <tr><td>Gemeinsame Endfarbe</td><td>Alice rechnet <i>a·B</i>, Bob rechnet <i>b·A</i>. Beides ergibt <i>a·b·G</i> – denselben Punkt.</td></tr>
+              <tr><td>Entmischen ist unmöglich</td><td>Aus <i>A</i> und <i>G</i> die Zahl <i>a</i> zu berechnen (diskreter Logarithmus) dauert mit heutigen Computern länger, als das Universum existiert.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub">Ausprobieren</h3>
+        <div class="ecdh">
+          <div class="panel party">
+            <div class="who"><span class="avatar a">A</span><h3>Alice</h3></div>
+            <button id="aliceGen" class="btn">1. Schlüssel erzeugen</button>
+            <div class="output mono small" id="aliceKey">–</div>
+          </div>
+          <div class="panel party eve">
+            <div class="who"><span class="avatar e">E</span><h3>Eve <small>liest alles mit</small></h3></div>
+            <div class="output mono small" id="eveLog">Noch nichts abgefangen.</div>
+            <button id="eveTry" class="btn secondary">Eve versucht zu entschlüsseln</button>
+          </div>
+          <div class="panel party">
+            <div class="who"><span class="avatar b">B</span><h3>Bob</h3></div>
+            <button id="bobGen" class="btn">1. Schlüssel erzeugen</button>
+            <div class="output mono small" id="bobKey">–</div>
+          </div>
+        </div>
+        <div class="row center"><button id="exchangeBtn" class="btn">2. Öffentliche Schlüssel austauschen</button></div>
+        <div class="grid2 tight">
+          <div class="output mono small" id="aliceSecret">Gemeinsamer Schlüssel bei Alice: –</div>
+          <div class="output mono small" id="bobSecret">Gemeinsamer Schlüssel bei Bob: –</div>
+        </div>
+        <div class="row">
+          <input id="ecdhMsg" value="Prüfung bestanden!" aria-label="Nachricht an Bob">
+          <button id="ecdhSend" class="btn">3. Von Alice an Bob senden</button>
+        </div>
+        <div class="output" id="ecdhOut">–</div>
+        <div class="log" id="ecdhLog"><h4>Was passiert im Hintergrund?</h4><p>Erzeuge Schlüssel für Alice und Bob und tausche sie aus.</p></div>
+
+        <div class="note">
+          <b>Grenze des Verfahrens:</b> ECDH schützt vor passivem Mitlesen. Ein aktiver Angreifer (Man-in-the-Middle) könnte die öffentlichen Schlüssel unterwegs aber gegen seine eigenen austauschen. Deshalb werden die öffentlichen Schlüssel in der Praxis zusätzlich signiert (Kapitel 04). Genau diese Kombination – ECDH plus Signatur plus AES-GCM – steckt in jedem HTTPS-Verbindungsaufbau mit TLS 1.3.
+        </div>
+        <details><summary>Quellcode anzeigen</summary><pre class="code">const alice  = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+const bob    = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+// Alice kennt nur ihren privaten und Bobs öffentlichen Schlüssel:
+const shared = await crypto.subtle.deriveKey(
+  { name: 'ECDH', public: bob.publicKey }, alice.privateKey,
+  { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);</pre></details>
+      </div>
+    </section>
+
+    <!-- 06 Quiz -->
+    <section id="quiz" class="chapter alt">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 06</p>
+          <h2>Quiz</h2>
+          <p class="lead">Nach jeder Antwort erscheint eine kurze Erklärung.</p>
+          <div class="task" data-m="quiz"><span class="box"></span><span>Aufgabe: Beantworte alle Fragen richtig.</span></div>
+        </div>
+        <div id="quizBox"></div>
+      </div>
+    </section>
+
+    <!-- 07 Überblick -->
+    <section id="summary" class="chapter">
+      <div class="container">
+        <div class="chapter-head">
+          <p class="eyebrow">Kapitel 07</p>
+          <h2>Überblick: Die Methoden von SubtleCrypto</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Methode</th><th>Zweck</th><th>Algorithmen (Auswahl)</th></tr></thead>
+            <tbody>
+              <tr><td><code>digest</code></td><td>Hashwert berechnen</td><td>SHA-1, SHA-256, SHA-384, SHA-512</td></tr>
+              <tr><td><code>encrypt / decrypt</code></td><td>Ver- und Entschlüsseln</td><td>AES-GCM, AES-CBC, AES-CTR, RSA-OAEP</td></tr>
+              <tr><td><code>sign / verify</code></td><td>Signieren und Prüfen</td><td>ECDSA, RSA-PSS, RSASSA-PKCS1-v1_5, HMAC, Ed25519</td></tr>
+              <tr><td><code>generateKey</code></td><td>Schlüssel oder Schlüsselpaar erzeugen</td><td>alle oben genannten</td></tr>
+              <tr><td><code>deriveKey / deriveBits</code></td><td>Schlüssel ableiten</td><td>ECDH, X25519, PBKDF2, HKDF</td></tr>
+              <tr><td><code>importKey / exportKey</code></td><td>Schlüssel einlesen und ausgeben</td><td>Formate raw, pkcs8, spki, jwk</td></tr>
+              <tr><td><code>wrapKey / unwrapKey</code></td><td>Schlüssel verschlüsselt exportieren und importieren</td><td>AES-KW, AES-GCM, RSA-OAEP</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="concepts facts">
+          <div><h3>Sicherer Kontext</h3><p>Nur über HTTPS oder localhost verfügbar.</p></div>
+          <div><h3>Asynchron</h3><p>Alle Methoden von <code>crypto.subtle</code> liefern Promises.</p></div>
+          <div><h3>Geschützte Schlüssel</h3><p>Mit <code>extractable: false</code> bleibt der Schlüsselinhalt für JavaScript unsichtbar.</p></div>
+          <div><h3>Warum „subtle“?</h3><p>Die API ist mächtig, verzeiht aber keine Fehler: Ein wiederverwendeter IV oder ein schwaches Passwort heben die Sicherheit komplett auf.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Prüfungsleistung im Modul Webanwendungen · HTWK Leipzig</p>
+      <p>Alle Berechnungen laufen ausschließlich lokal im Browser. Es werden keine Daten übertragen.</p>
+    </div>
+  </footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
